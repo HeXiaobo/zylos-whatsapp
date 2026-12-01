@@ -43,3 +43,47 @@ export function buildTextContent(text) {
   if (parsed.mentions.length === 0) return { text };
   return { text: parsed.text, mentions: parsed.mentions };
 }
+
+/**
+ * Move a split point back so it does not cut a mention token in two.
+ * @param {string} text
+ * @param {number} splitAt - proposed index (text before it goes into the chunk)
+ * @returns {number} splitAt, or the start of the token it would cut (if > 0)
+ */
+export function avoidSplittingMention(text, splitAt) {
+  MENTION_RE.lastIndex = 0;
+  let m;
+  while ((m = MENTION_RE.exec(text)) !== null) {
+    const start = m.index;
+    const end = start + m[0].length;
+    if (start >= splitAt) break;
+    if (splitAt < end) return start > 0 ? start : splitAt;
+  }
+  return splitAt;
+}
+
+/** "id:device@domain" -> "id@domain"; other values unchanged. */
+export function bareJid(jid) {
+  if (typeof jid !== 'string') return jid;
+  return jid.replace(/^([^:@]+):\d+@/, '$1@');
+}
+
+/**
+ * JIDs @-mentioned in an inbound message (contextInfo.mentionedJid of any
+ * message type), unique, in order.
+ * @param {Object} message - Baileys msg.message
+ * @returns {string[]}
+ */
+export function inboundMentionedJids(message) {
+  const out = [];
+  if (!message || typeof message !== 'object') return out;
+  for (const value of Object.values(message)) {
+    const list = value && typeof value === 'object' ? value.contextInfo?.mentionedJid : null;
+    if (!Array.isArray(list)) continue;
+    for (const jid of list) {
+      const j = bareJid(jid);
+      if (typeof j === 'string' && j && !out.includes(j)) out.push(j);
+    }
+  }
+  return out;
+}

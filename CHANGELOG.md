@@ -5,9 +5,13 @@
 ### Added
 - **Outbound @-mentions in text messages.** `sendText` turns `@<id>@lid` and
   `@<number>@s.whatsapp.net` in the text into `@<id>` and puts the full JIDs in
-  `mentions`, so the person is actually notified (before, only `{ text }` was
-  sent and nobody got a mention). Text without such a token is sent unchanged.
-  New `src/lib/mentions.js` and `test/mentions.test.js`.
+  `mentions` (before, only `{ text }` was sent, so no mention was possible).
+  Text without such a token is sent unchanged. Long messages are never split
+  inside such a token.
+- **Inbound group messages carry the sender's JID** (`<name> (<jid>) said:`)
+  and a `[mentions: ...]` line with the JIDs the message @-mentioned, so the
+  agent can @-mention people back. Private chats are unchanged.
+- New `src/lib/mentions.js` and `test/mentions.test.js`.
 
 ## [0.4.0] - 2026-11-30
 

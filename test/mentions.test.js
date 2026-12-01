@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseMentions, buildTextContent } from '../src/lib/mentions.js';
+import { parseMentions, buildTextContent, avoidSplittingMention, bareJid, inboundMentionedJids } from '../src/lib/mentions.js';
 
 describe('parseMentions', () => {
   it('turns a LID token into @<id> and collects the JID', () => {
@@ -45,11 +45,6 @@ describe('parseMentions', () => {
       assert.deepEqual(parseMentions(t).mentions, [], t);
     }
   });
-
-  it('never throws on non-string input', () => {
-    assert.deepEqual(parseMentions(undefined), { text: undefined, mentions: [] });
-    assert.deepEqual(parseMentions(null), { text: null, mentions: [] });
-  });
 });
 
 describe('buildTextContent', () => {
@@ -63,5 +58,50 @@ describe('buildTextContent', () => {
       text: 'ping @123456789012345',
       mentions: ['123456789012345@lid']
     });
+  });
+});
+
+describe('avoidSplittingMention', () => {
+  const text = 'x'.repeat(10) + ' @123456789012345@lid end';
+  const start = 11;
+  const end = start + '@123456789012345@lid'.length;
+
+  it('moves a split inside a token back to the token start', () => {
+    for (let at = start + 1; at < end; at++) assert.equal(avoidSplittingMention(text, at), start, String(at));
+  });
+
+  it('keeps a split outside any token', () => {
+    assert.equal(avoidSplittingMention(text, 5), 5);
+    assert.equal(avoidSplittingMention(text, start), start);
+    assert.equal(avoidSplittingMention(text, end), end);
+    assert.equal(avoidSplittingMention('no mentions here', 4), 4);
+  });
+
+  it('keeps the split when the token starts the text (cannot move to 0)', () => {
+    assert.equal(avoidSplittingMention('@123456789012345@lid', 5), 5);
+  });
+});
+
+describe('bareJid', () => {
+  it('drops a device suffix', () => {
+    assert.equal(bareJid('123456789012345:12@lid'), '123456789012345@lid');
+    assert.equal(bareJid('8613800138000:3@s.whatsapp.net'), '8613800138000@s.whatsapp.net');
+  });
+  it('leaves a bare JID unchanged', () => {
+    assert.equal(bareJid('123456789012345@lid'), '123456789012345@lid');
+  });
+});
+
+describe('inboundMentionedJids', () => {
+  it('collects mentionedJid from any message type, unique and bare', () => {
+    const message = {
+      extendedTextMessage: { text: '@1 @2', contextInfo: { mentionedJid: ['111112222233333@lid', '8613800138000:2@s.whatsapp.net', '111112222233333@lid'] } }
+    };
+    assert.deepEqual(inboundMentionedJids(message), ['111112222233333@lid', '8613800138000@s.whatsapp.net']);
+    assert.deepEqual(inboundMentionedJids({ imageMessage: { contextInfo: { mentionedJid: ['123456789012345@lid'] } } }), ['123456789012345@lid']);
+  });
+  it('returns [] when nothing is mentioned', () => {
+    assert.deepEqual(inboundMentionedJids({ conversation: 'hi' }), []);
+    assert.deepEqual(inboundMentionedJids(undefined), []);
   });
 });

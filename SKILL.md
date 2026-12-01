@@ -58,9 +58,12 @@ node ~/zylos/.claude/skills/comm-bridge/scripts/c4-send.js "whatsapp" "<jid>" "[
 ```
 
 @-mention someone in a group: write the person's full JID right after `@`,
-either `@<id>@lid` or `@<number>@s.whatsapp.net`. It is sent as `@<id>` and
-the person gets a real mention notification. Text without this form is sent
-exactly as before.
+either `@<id>@lid` or `@<number>@s.whatsapp.net`. It is sent as `@<id>` with
+the JID in WhatsApp's mention list. Text without this form is sent exactly as
+before. Where to get the JID: inbound group messages show it after the
+sender's name, `<name> (<jid>) said: ...`, and a `[mentions: <jid>, ...]` line
+lists the people that message @-mentioned. Copy the JID as shown (it is
+usually a LID, `@lid`; do not rewrite its digits as a phone number).
 ```bash
 node ~/zylos/.claude/skills/comm-bridge/scripts/c4-send.js "whatsapp" "<group>@g.us|type:group|msg:<msgId>" "@123456789012345@lid 已处理，请查收"
 ```
