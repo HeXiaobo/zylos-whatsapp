@@ -18,6 +18,7 @@ dotenv.config({ path: path.join(process.env.HOME, 'zylos/.env') });
 
 import { getConfig } from '../src/lib/config.js';
 import { sendText, sendImage, sendDocument } from '../src/lib/whatsapp.js';
+import { avoidSplittingMention } from '../src/lib/mentions.js';
 import { requestSend, IpcUnavailableError } from '../src/lib/ipc.js';
 
 const MAX_LENGTH = 4000;
@@ -76,6 +77,7 @@ function chunkMessage(text, maxLen) {
         splitAt = lineIdx + 1;
       }
     }
+    splitAt = avoidSplittingMention(remaining, splitAt);
     chunks.push(remaining.substring(0, splitAt));
     remaining = remaining.substring(splitAt);
   }

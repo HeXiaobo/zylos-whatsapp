@@ -13,6 +13,7 @@ import QRCode from 'qrcode';
 
 dotenv.config({ path: path.join(process.env.HOME, 'zylos/.env') });
 
+import { bareJid, inboundMentionedJids } from './lib/mentions.js';
 import { getConfig, watchConfig, saveConfig, stopWatching, DATA_DIR } from './lib/config.js';
 import { connect, extractText, getMessageType, isGroup, jidToPhone, downloadMedia, getSelfJid, getSelfLid,
   getConnectedAt, sendText, sendImage, sendDocument } from './lib/whatsapp.js';
@@ -252,7 +253,15 @@ async function handleMessage(msg, meta = {}) {
     endpoint = `${chatJid}|type:p2p|msg:${messageId}`;
   }
 
-  let c4Content = `${channelPrefix} ${senderName} said: ${textContent}`;
+  // In groups the agent needs the sender's JID to @-mention them back
+  // (sendText turns "@<id>@lid" into a real mention), so it is shown next to
+  // the name, and JIDs this message @-mentions are listed after the text.
+  const senderLabel = isGroupMsg && senderJid ? `${senderName} (${bareJid(senderJid)})` : senderName;
+  let c4Content = `${channelPrefix} ${senderLabel} said: ${textContent}`;
+  if (isGroupMsg) {
+    const mentioned = inboundMentionedJids(msg.message);
+    if (mentioned.length > 0) c4Content += `\n[mentions: ${mentioned.join(', ')}]`;
+  }
 
   // Append file paths
   if (filePaths.length > 0) {
