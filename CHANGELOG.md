@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] - 2026-12-01
 
 ### Added
 - **Outbound @-mentions in text messages.** `sendText` turns `@<id>@lid` and
