@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Outbound @-mentions in text messages.** `sendText` turns `@<id>@lid` and
+  `@<number>@s.whatsapp.net` in the text into `@<id>` and puts the full JIDs in
+  `mentions`, so the person is actually notified (before, only `{ text }` was
+  sent and nobody got a mention). Text without such a token is sent unchanged.
+  New `src/lib/mentions.js` and `test/mentions.test.js`.
+
 ## [0.4.0] - 2026-11-30
 
 ### Added

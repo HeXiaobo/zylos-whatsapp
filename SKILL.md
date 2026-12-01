@@ -57,6 +57,14 @@ Media:
 node ~/zylos/.claude/skills/comm-bridge/scripts/c4-send.js "whatsapp" "<jid>" "[MEDIA:image]/path/to/image.png"
 ```
 
+@-mention someone in a group: write the person's full JID right after `@`,
+either `@<id>@lid` or `@<number>@s.whatsapp.net`. It is sent as `@<id>` and
+the person gets a real mention notification. Text without this form is sent
+exactly as before.
+```bash
+node ~/zylos/.claude/skills/comm-bridge/scripts/c4-send.js "whatsapp" "<group>@g.us|type:group|msg:<msgId>" "@123456789012345@lid 已处理，请查收"
+```
+
 ## Session Groups (multi-session Core)
 
 With a zylos-core that supports multi-session, each inbound message carries a

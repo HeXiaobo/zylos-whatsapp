@@ -13,6 +13,7 @@ import path from 'path';
 import fs from 'fs';
 import { DATA_DIR, getConfig } from './config.js';
 import { documentMimeType } from './mime.js';
+import { buildTextContent } from './mentions.js';
 
 const AUTH_DIR = path.join(DATA_DIR, 'auth_info');
 
@@ -500,13 +501,15 @@ export async function connect({ onMessage, onQr, onConnected, onDisconnected }) 
 /**
  * Send a text message
  * @param {string} jid - Target JID
- * @param {string} text - Message text
+ * @param {string} text - Message text. A token "@<id>@lid" or
+ *   "@<number>@s.whatsapp.net" is sent as "@<id>" and @-mentions that person
+ *   (see lib/mentions.js); other text is sent unchanged.
  * @param {Object} [options] - Additional options
  * @param {Object} [options.quoted] - Message to quote/reply to
  */
 export async function sendText(jid, text, options = {}) {
   if (!sock) throw new Error('Not connected');
-  return sock.sendMessage(jid, { text }, options);
+  return sock.sendMessage(jid, buildTextContent(text), options);
 }
 
 /**
