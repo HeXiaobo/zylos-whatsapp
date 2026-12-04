@@ -15,9 +15,11 @@ import path from 'path';
 import { execFile } from 'child_process';
 
 export const DENY_ALERT_COOLDOWN_MS = 60 * 60 * 1000;
+/** At most this many alerts in total per cooldown window, across all senders. */
+export const DENY_ALERT_MAX_PER_WINDOW = 10;
 
-export function zylosConfigPath(homeDir = os.homedir()) {
-  return path.join(homeDir, 'zylos/.zylos/config.json');
+export function zylosConfigPath(zylosDir = process.env.ZYLOS_DIR || path.join(os.homedir(), 'zylos')) {
+  return path.join(zylosDir, '.zylos/config.json');
 }
 
 /**
@@ -50,10 +52,12 @@ export function readAlertTarget(configPath = zylosConfigPath()) {
 /** Send one message through comm-bridge's c4-send (body on stdin). */
 export function sendViaC4({ c4Send, channel, endpoint, text, execFileImpl = execFile }) {
   return new Promise((resolve, reject) => {
+    // Same environment Core uses for system notices: no session identity,
+    // recorded as a system notice rather than an agent reply.
     const env = { ...process.env };
-    // A component process is not a session thread; never pass one on.
+    delete env.ZYLOS_RUN_ID;
     delete env.ZYLOS_SESSION_GROUP;
-    delete env.ZYLOS_SESSION_ID;
+    env.ZYLOS_SYSTEM_SEND = '1';
     const child = execFileImpl(process.execPath, [c4Send, channel, endpoint],
       { env, timeout: 30000, encoding: 'utf8' },
       (err) => (err ? reject(err) : resolve(true)));
@@ -62,8 +66,35 @@ export function sendViaC4({ c4Send, channel, endpoint, text, execFileImpl = exec
   });
 }
 
+/**
+ * Whether a blocked message is worth an owner alert. Only blocks that may be
+ * a misconfiguration are reported: a private message under dmPolicy=allowlist,
+ * or a group message in a configured group whose allowFrom list rejected the
+ * sender. Blocks that are the policy's plain intent (dmPolicy=owner,
+ * groupPolicy=disabled, groups that are not configured) are never reported,
+ * and neither are messages without content (reactions, edits, protocol).
+ */
+export function shouldAlertDenied(config, { isGroupMsg, chatJid, hasContent }) {
+  if (!hasContent) return false;
+  if (config?.denyAlert === false) return false;
+  if (!isGroupMsg) return config?.dmPolicy === 'allowlist';
+  if (config?.groupPolicy !== 'allowlist') return false;
+  const group = config.groups?.[chatJid];
+  return Boolean(group && Array.isArray(group.allowFrom) && group.allowFrom.length > 0);
+}
+
+/** Strip control characters / line breaks and cap the length of a display name. */
+export function sanitizeName(name, max = 64) {
+  if (typeof name !== 'string') return '';
+  const clean = name.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? clean.slice(0, max) + '…' : clean;
+}
+
 export function formatDenyAlert({ who, name, chatJid, isGroupMsg, policy, groupName }) {
-  const label = name ? `${name} ${who}` : who;
+  const safeName = sanitizeName(name);
+  const safeGroup = sanitizeName(groupName);
+  groupName = safeGroup;
+  const label = safeName ? `${safeName} ${who}` : who;
   if (isGroupMsg) {
     return `[WhatsApp] A message from ${label} in group ${groupName || chatJid} was blocked ` +
       `(groupPolicy=${policy}); the agent did not receive it. ` +
@@ -89,6 +120,7 @@ export function createDenyAlerter({
   readTarget,
   send,
   cooldownMs = DENY_ALERT_COOLDOWN_MS,
+  maxPerWindow = DENY_ALERT_MAX_PER_WINDOW,
   now = Date.now,
   logger = console
 }) {
@@ -98,6 +130,10 @@ export function createDenyAlerter({
     const at = now();
     if (at - (sentAt.get(key) ?? -Infinity) < cooldownMs) return false;
     for (const [k, t] of sentAt) if (at - t >= cooldownMs) sentAt.delete(k);
+    if (sentAt.size >= maxPerWindow) {
+      logger.log('[whatsapp] Deny alert limit reached for this hour; not reporting this blocked message');
+      return false;
+    }
 
     const target = readTarget();
     if (!target) {

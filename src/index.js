@@ -18,7 +18,7 @@ import { getConfig, watchConfig, saveConfig, stopWatching, DATA_DIR } from './li
 import { connect, extractText, getMessageType, isGroup, jidToPhone, downloadMedia, getSelfJid, getSelfLid,
   getConnectedAt, getPnForLid, sendText, sendImage, sendDocument } from './lib/whatsapp.js';
 import { resolveSender, checkAccess, describeSender } from './lib/access.js';
-import { createDenyAlerter, readAlertTarget, sendViaC4 } from './lib/deny-alert.js';
+import { createDenyAlerter, readAlertTarget, sendViaC4, shouldAlertDenied } from './lib/deny-alert.js';
 import { shouldBindOwner, buildReplyVia } from './lib/inbound.js';
 import { sendToC4 } from './lib/c4.js';
 import { createChatNotifier } from './lib/notice.js';
@@ -176,15 +176,21 @@ async function handleMessage(msg, meta = {}) {
   if (!checkAccess(config, { sender, senderJid, chatJid, isGroupMsg, selfLid })) {
     const who = describeSender(sender, senderJid);
     console.log(`[whatsapp] Access denied for ${who} in ${chatJid} (phone from: ${sender.source})`);
-    await alertDenied({
-      senderKey: sender.lid || sender.phone || senderJid,
-      who,
-      name: msg.pushName,
-      chatJid,
-      isGroupMsg,
-      policy: isGroupMsg ? config.groupPolicy : config.dmPolicy,
-      groupName: isGroupMsg ? config.groups?.[chatJid]?.name : undefined
-    });
+    const hasContent = Boolean(extractText(msg)) ||
+      ['image', 'video', 'audio', 'document'].includes(getMessageType(msg));
+    if (shouldAlertDenied(config, { isGroupMsg, chatJid, hasContent })) {
+      // Not awaited: the alert spawns c4-send and must never delay the
+      // messages queued behind this one.
+      alertDenied({
+        senderKey: sender.lid || sender.phone || senderJid,
+        who,
+        name: msg.pushName,
+        chatJid,
+        isGroupMsg,
+        policy: isGroupMsg ? config.groupPolicy : config.dmPolicy,
+        groupName: isGroupMsg ? config.groups?.[chatJid]?.name : undefined
+      }).catch((err) => console.error(`[whatsapp] Deny alert failed: ${err.message}`));
+    }
     return;
   }
 

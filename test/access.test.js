@@ -137,3 +137,29 @@ describe('describeSender', () => {
     assert.equal(describeSender({ phone: '', lid: '' }, 'x@y'), 'x@y');
   });
 });
+
+describe('checkAccess rejections (table)', () => {
+  const group = '120363000000000000@g.us';
+  const lidOnly = { phone: '', lid: '49912687366308' };
+  const stranger = { phone: '8613800000000', lid: '555' };
+  const cases = [
+    ['unresolved LID vs phone allowlist', dmConfig(), lidOnly, false],
+    ['stranger vs allowlist', dmConfig(), stranger, false],
+    ['empty allowlist', dmConfig({ dmAllowFrom: [] }), stranger, false],
+    ['missing allowlist', dmConfig({ dmAllowFrom: undefined }), stranger, false],
+    ['owner policy, not owner', dmConfig({ dmPolicy: 'owner' }), stranger, false],
+    ['unknown policy', dmConfig({ dmPolicy: 'weird' }), stranger, false],
+    ['group disabled', dmConfig({ groupPolicy: 'disabled' }), stranger, false, true],
+    ['group not configured', dmConfig({ groupPolicy: 'allowlist' }), stranger, false, true],
+    ['group allowFrom miss', dmConfig({ groupPolicy: 'allowlist', groups: { [group]: { allowFrom: ['+1'] } } }), stranger, false, true],
+    ['unknown group policy', dmConfig({ groupPolicy: 'weird' }), stranger, false, true]
+  ];
+  for (const [name, cfg, sender, expected, isGroupMsg = false] of cases) {
+    it(name, () => {
+      const chatJid = isGroupMsg ? group : '555@lid';
+      assert.equal(checkAccess({ ...cfg, owner: { jid: '' } }, {
+        sender, senderJid: '555@lid', chatJid, isGroupMsg, selfLid: SELF_LID
+      }), expected);
+    });
+  }
+});

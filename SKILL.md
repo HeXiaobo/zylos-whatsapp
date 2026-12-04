@@ -129,8 +129,12 @@ sender is resolved to a phone number (from the message itself, or from the
 LID→phone mapping stored in `auth_info/`). Allowlist entries may be a phone
 number (`+8613800138000`) or a LID (`123456789012345@lid`).
 
-When a message is blocked, the owner gets an alert at Zylos's `alert_target`
-(`zylos config get alert_target`), at most once per sender per hour. The
+When `dmPolicy=allowlist` blocks a private message, or a configured group's
+`allowFrom` blocks a member, the owner gets an alert at Zylos's
+`alert_target` (`zylos config get alert_target`): at most once per sender per
+hour and 10 per hour in total. Intended blocks (`dmPolicy=owner`,
+`groupPolicy=disabled`, unconfigured groups) and reactions/edits are not
+reported. Set `"denyAlert": false` in config.json to turn alerts off. The
 agent itself never sees blocked messages.
 
 ## QR Code Login
