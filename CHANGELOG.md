@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.1] - 2026-12-04
 
 ### Fixed
 - **Allowlists now match senders WhatsApp addresses by privacy ID (LID).**
