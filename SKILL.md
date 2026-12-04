@@ -1,6 +1,6 @@
 ---
 name: whatsapp
-version: 0.4.0
+version: 0.5.1
 description: >-
   WhatsApp communication channel via WhatsApp Web protocol (QR code login).
   Use when: (1) replying to WhatsApp messages (DM or group),
@@ -120,6 +120,17 @@ node ~/zylos/.claude/skills/whatsapp/src/admin.js set-group-policy <disabled|all
 node ~/zylos/.claude/skills/whatsapp/src/admin.js add-group <jid> <name>
 node ~/zylos/.claude/skills/whatsapp/src/admin.js clear-auth
 ```
+
+### Access control and privacy IDs (LID)
+
+WhatsApp often addresses a person by a privacy ID (`<digits>@lid`) instead of
+their phone number. Before checking `dmAllowFrom` or a group's `allowFrom`, the
+sender is resolved to a phone number (from the message itself, or from the
+LID→phone mapping stored in `auth_info/`). Allowlist entries may be a phone
+number (`+8613800138000`) or a LID (`123456789012345@lid`).
+
+Blocked messages never reach the agent; each one is logged as
+`Access denied for +<phone> (LID <lid>) in <chat> (phone from: ...)`.
 
 ## QR Code Login
 

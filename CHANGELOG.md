@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.1] - 2026-12-04
+
+### Fixed
+- **Allowlists now match senders WhatsApp addresses by privacy ID (LID).**
+  The access check used to read the LID digits as a phone number
+  (`49912687366308@lid` → `+49912687366308`), so an allowlisted customer who
+  wrote from a LID was dropped before reaching the agent. The sender is now
+  resolved to a phone number first: from the message key's alternate JID
+  (`remoteJidAlt` / `participantAlt`), then from the stored LID→phone mapping
+  (`auth_info/lid-mapping-*`). `dmAllowFrom` and group `allowFrom` entries may
+  be a phone number or a LID. Owner matching uses the same resolution.
+
+### Changed
+- The access-denied log line now shows the phone number, the LID and where
+  the phone number came from (`jid` / `alt` / `mapping` / `none`).
+- New `src/lib/access.js` and `test/access.test.js`.
+
 ## [0.5.0] - 2026-12-01
 
 ### Added
