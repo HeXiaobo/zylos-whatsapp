@@ -12,20 +12,10 @@
   (`auth_info/lid-mapping-*`). `dmAllowFrom` and group `allowFrom` entries may
   be a phone number or a LID. Owner matching uses the same resolution.
 
-### Added
-- **Owner alert for blocked messages that may be a misconfiguration.** When
-  `dmPolicy=allowlist` blocks a private message, or a configured group's
-  `allowFrom` blocks a member, the owner is told through Zylos's
-  `alert_target` (comm-bridge `c4-send`, sent as a system notice). Blocks that
-  are the policy's intent (`dmPolicy=owner`, `groupPolicy=disabled`, groups
-  not configured) and messages without content (reactions, edits) are never
-  reported. At most once per sender per hour and 10 alerts per hour in total;
-  `"denyAlert": false` in config.json turns it off. The alert runs in the
-  background and never delays message handling. Sender names are stripped of
-  line breaks and control characters. Without an `alert_target` only the log
-  line is written, as before. The log line now shows the phone number, the
-  LID and where the phone number came from.
-- New `src/lib/access.js`, `src/lib/deny-alert.js` and their tests.
+### Changed
+- The access-denied log line now shows the phone number, the LID and where
+  the phone number came from (`jid` / `alt` / `mapping` / `none`).
+- New `src/lib/access.js` and `test/access.test.js`.
 
 ## [0.5.0] - 2026-12-01
 

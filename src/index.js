@@ -18,7 +18,6 @@ import { getConfig, watchConfig, saveConfig, stopWatching, DATA_DIR } from './li
 import { connect, extractText, getMessageType, isGroup, jidToPhone, downloadMedia, getSelfJid, getSelfLid,
   getConnectedAt, getPnForLid, sendText, sendImage, sendDocument } from './lib/whatsapp.js';
 import { resolveSender, checkAccess, describeSender } from './lib/access.js';
-import { createDenyAlerter, readAlertTarget, sendViaC4, shouldAlertDenied } from './lib/deny-alert.js';
 import { shouldBindOwner, buildReplyVia } from './lib/inbound.js';
 import { sendToC4 } from './lib/c4.js';
 import { createChatNotifier } from './lib/notice.js';
@@ -74,14 +73,6 @@ const notifyChat = createChatNotifier({
   sendText,
   markOwnMessage: (messageId) => processedMessages.set(messageId, Date.now()),
   generateId: () => generateMessageIDV2(getSelfJid() || undefined)
-});
-
-// Tells the owner (Zylos alert_target) when the access policy blocks a message.
-const C4_SEND = path.join(process.env.ZYLOS_DIR || path.join(process.env.HOME, 'zylos'),
-  '.claude/skills/comm-bridge/scripts/c4-send.js');
-const alertDenied = createDenyAlerter({
-  readTarget: () => readAlertTarget(),
-  send: (target, text) => sendViaC4({ c4Send: C4_SEND, channel: target.channel, endpoint: target.endpoint, text })
 });
 
 // Periodic cleanup of dedup map
@@ -176,21 +167,6 @@ async function handleMessage(msg, meta = {}) {
   if (!checkAccess(config, { sender, senderJid, chatJid, isGroupMsg, selfLid })) {
     const who = describeSender(sender, senderJid);
     console.log(`[whatsapp] Access denied for ${who} in ${chatJid} (phone from: ${sender.source})`);
-    const hasContent = Boolean(extractText(msg)) ||
-      ['image', 'video', 'audio', 'document'].includes(getMessageType(msg));
-    if (shouldAlertDenied(config, { isGroupMsg, chatJid, hasContent })) {
-      // Not awaited: the alert spawns c4-send and must never delay the
-      // messages queued behind this one.
-      alertDenied({
-        senderKey: sender.lid || sender.phone || senderJid,
-        who,
-        name: msg.pushName,
-        chatJid,
-        isGroupMsg,
-        policy: isGroupMsg ? config.groupPolicy : config.dmPolicy,
-        groupName: isGroupMsg ? config.groups?.[chatJid]?.name : undefined
-      }).catch((err) => console.error(`[whatsapp] Deny alert failed: ${err.message}`));
-    }
     return;
   }
 

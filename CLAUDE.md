@@ -20,7 +20,6 @@ Communication component using WhatsApp Web protocol via Baileys library.
 - `src/lib/whatsapp.js` — Baileys wrapper (connect, send, receive)
 - `src/lib/ipc.js` — Local send socket (resident service ↔ short-lived CLI processes)
 - `src/lib/access.js` — Pure access control (LID → phone resolution, allowlists)
-- `src/lib/deny-alert.js` — Owner alert (Zylos alert_target) when a message is blocked
 - `src/lib/mime.js` — Pure MIME helpers for outbound documents (extension → MIME type)
 - `scripts/send.js` — C4 outbound message interface
 - `test/` — `node --test` suite (`npm test`)
