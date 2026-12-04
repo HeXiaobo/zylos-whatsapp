@@ -176,6 +176,16 @@ export function getSelfLid() {
   return sock?.user?.lid || null;
 }
 
+/**
+ * Phone-number JID for a LID from the locally stored LID→phone mapping
+ * (auth_info/lid-mapping-*), or null when unknown or not connected.
+ */
+export async function getPnForLid(lid) {
+  const mapping = sock?.signalRepository?.lidMapping;
+  if (!mapping?.getPNForLID) return null;
+  return mapping.getPNForLID(lid);
+}
+
 const WA_WEB_SW_URL = 'https://web.whatsapp.com/sw.js';
 const VERSION_FETCH_TIMEOUT_MS = 15000;
 

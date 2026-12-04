@@ -121,6 +121,18 @@ node ~/zylos/.claude/skills/whatsapp/src/admin.js add-group <jid> <name>
 node ~/zylos/.claude/skills/whatsapp/src/admin.js clear-auth
 ```
 
+### Access control and privacy IDs (LID)
+
+WhatsApp often addresses a person by a privacy ID (`<digits>@lid`) instead of
+their phone number. Before checking `dmAllowFrom` or a group's `allowFrom`, the
+sender is resolved to a phone number (from the message itself, or from the
+LID→phone mapping stored in `auth_info/`). Allowlist entries may be a phone
+number (`+8613800138000`) or a LID (`123456789012345@lid`).
+
+When a message is blocked, the owner gets an alert at Zylos's `alert_target`
+(`zylos config get alert_target`), at most once per sender per hour. The
+agent itself never sees blocked messages.
+
 ## QR Code Login
 
 1. Start the service: `pm2 start ecosystem.config.cjs`

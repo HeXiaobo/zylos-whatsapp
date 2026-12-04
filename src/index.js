@@ -16,7 +16,9 @@ dotenv.config({ path: path.join(process.env.HOME, 'zylos/.env') });
 import { bareJid, inboundMentionedJids } from './lib/mentions.js';
 import { getConfig, watchConfig, saveConfig, stopWatching, DATA_DIR } from './lib/config.js';
 import { connect, extractText, getMessageType, isGroup, jidToPhone, downloadMedia, getSelfJid, getSelfLid,
-  getConnectedAt, sendText, sendImage, sendDocument } from './lib/whatsapp.js';
+  getConnectedAt, getPnForLid, sendText, sendImage, sendDocument } from './lib/whatsapp.js';
+import { resolveSender, checkAccess, describeSender } from './lib/access.js';
+import { createDenyAlerter, readAlertTarget, sendViaC4 } from './lib/deny-alert.js';
 import { shouldBindOwner, buildReplyVia } from './lib/inbound.js';
 import { sendToC4 } from './lib/c4.js';
 import { createChatNotifier } from './lib/notice.js';
@@ -74,6 +76,14 @@ const notifyChat = createChatNotifier({
   generateId: () => generateMessageIDV2(getSelfJid() || undefined)
 });
 
+// Tells the owner (Zylos alert_target) when the access policy blocks a message.
+const C4_SEND = path.join(process.env.ZYLOS_DIR || path.join(process.env.HOME, 'zylos'),
+  '.claude/skills/comm-bridge/scripts/c4-send.js');
+const alertDenied = createDenyAlerter({
+  readTarget: () => readAlertTarget(),
+  send: (target, text) => sendViaC4({ c4Send: C4_SEND, channel: target.channel, endpoint: target.endpoint, text })
+});
+
 // Periodic cleanup of dedup map
 setInterval(() => {
   const now = Date.now();
@@ -102,51 +112,6 @@ function cacheUserName(jid, name) {
 
 function sanitizeFileName(name) {
   return path.basename(String(name || 'file')).replace(/[^a-zA-Z0-9._-]/g, '_') || 'file';
-}
-
-/**
- * Check access control for a message
- */
-function checkAccess(config, senderJid, chatJid, isGroupMsg) {
-  const senderPhone = jidToPhone(senderJid);
-  const ownerJid = config.owner?.jid;
-
-  // Self-chat ("Message Yourself") is always allowed — it's the account owner by definition
-  const selfLid = getSelfLid();
-  const selfLidNum = selfLid ? String(selfLid).split(':')[0].split('@')[0] : null;
-  const senderNum = String(senderJid).split(':')[0].split('@')[0];
-  const chatNum = String(chatJid).split(':')[0].split('@')[0];
-  if (selfLidNum && (selfLidNum === senderNum || selfLidNum === chatNum)) {
-    return true;
-  }
-
-  // Owner always allowed
-  if (ownerJid && senderNum === String(ownerJid).split(':')[0].split('@')[0]) {
-    return true;
-  }
-
-  if (isGroupMsg) {
-    switch (config.groupPolicy) {
-      case 'disabled': return false;
-      case 'open': return true;
-      case 'allowlist': {
-        const group = config.groups?.[chatJid];
-        if (!group) return false;
-        if (group.allowFrom?.length > 0) {
-          return group.allowFrom.includes(senderPhone);
-        }
-        return true;
-      }
-      default: return false;
-    }
-  } else {
-    switch (config.dmPolicy) {
-      case 'open': return true;
-      case 'allowlist': return config.dmAllowFrom?.includes(senderPhone);
-      case 'owner': return false;
-      default: return false;
-    }
-  }
 }
 
 /**
@@ -201,9 +166,25 @@ async function handleMessage(msg, meta = {}) {
     console.log(`[whatsapp] Owner bound: ${config.owner.name} (${phone})`);
   }
 
-  // Access control
-  if (!checkAccess(config, senderJid, chatJid, isGroupMsg)) {
-    console.log(`[whatsapp] Access denied for ${jidToPhone(senderJid)} in ${chatJid}`);
+  // Access control. A LID sender is resolved to its phone number first, so a
+  // phone-number allowlist matches people WhatsApp addresses by privacy ID.
+  const sender = await resolveSender({
+    senderJid,
+    altJid: isGroupMsg ? msg.key.participantAlt : msg.key.remoteJidAlt,
+    lookupPnForLid: getPnForLid
+  });
+  if (!checkAccess(config, { sender, senderJid, chatJid, isGroupMsg, selfLid })) {
+    const who = describeSender(sender, senderJid);
+    console.log(`[whatsapp] Access denied for ${who} in ${chatJid} (phone from: ${sender.source})`);
+    await alertDenied({
+      senderKey: sender.lid || sender.phone || senderJid,
+      who,
+      name: msg.pushName,
+      chatJid,
+      isGroupMsg,
+      policy: isGroupMsg ? config.groupPolicy : config.dmPolicy,
+      groupName: isGroupMsg ? config.groups?.[chatJid]?.name : undefined
+    });
     return;
   }
 
