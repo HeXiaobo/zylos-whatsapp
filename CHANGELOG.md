@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.5.101] - 2026-12-09
+
+### Changed
+- Release version metadata only; no runtime changes.
+
 ## [0.5.1] - 2026-12-04
 
 ### Fixed
